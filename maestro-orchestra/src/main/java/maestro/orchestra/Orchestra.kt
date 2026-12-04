@@ -878,6 +878,11 @@ class Orchestra(
                         return true
                     }
                     retryCenterCount++
+                    if (retryCenterCount > maxRetryCenterCount &&
+                        visibility >= command.visibilityPercentageNormalized
+                    ) {
+                        return true
+                    }
                 } else if (visibility >= command.visibilityPercentageNormalized) {
                     return true
                 }

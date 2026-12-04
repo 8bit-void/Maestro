@@ -4219,6 +4219,50 @@ class IntegrationTest {
     }
 
     @Test
+    fun `Case 162 - scrollUntilVisible accepts a visible non-moving element after center retries`() {
+        // The target is fully visible in FakeDriver's 540x960 viewport (visibility = 1.0 > 0.1).
+        // DOWN maps to an UP swipe, whose center boundary is y < 672; this target's center is y = 850.
+        // The fake never moves the target, so every lookup finds it and takes the centerElement retry branch.
+        val root = FakeLayoutElement().apply {
+            element {
+                text = "Test"
+                bounds = Bounds(200, 800, 300, 900)
+            }
+        }
+        var swipeCount = 0
+        val driver = object : FakeDriver() {
+            override fun swipe(elementPoint: Point, direction: SwipeDirection, durationMs: Long) {
+                swipeCount++
+            }
+        }
+        driver.setLayout(root)
+        driver.open()
+        val commands = listOf(
+            MaestroCommand(
+                scrollUntilVisible = ScrollUntilVisibleCommand(
+                    selector = ElementSelector(textRegex = "Test"),
+                    direction = ScrollDirection.DOWN,
+                    scrollDuration = "100",
+                    visibilityPercentage = 100,
+                    timeout = "10000",
+                    centerElement = true,
+                )
+            )
+        )
+
+        Maestro(driver).use {
+            runBlocking {
+                assertThat(orchestra(it).runFlow(commands).success).isTrue()
+            }
+        }
+
+        assertWithMessage(
+            "After four centering swipes, the fifth center check exhausts retries and must accept " +
+                "the fully visible target without another swipe"
+        ).that(swipeCount).isEqualTo(4)
+    }
+
+    @Test
     fun `Case 126 - Set orientation`() {
         // Given
         val commands = readCommands("126_set_orientation")
